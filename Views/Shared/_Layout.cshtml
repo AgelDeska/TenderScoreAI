@@ -1,0 +1,76 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+
+<head>
+
+    <meta charset="utf-8" />
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
+
+    <title>
+        @ViewData["Title"] - TenderScore AI
+    </title>
+
+    <link rel="stylesheet"
+          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <link rel="stylesheet"
+          href="~/css/site.css"
+          asp-append-version="true" />
+
+</head>
+
+<body>
+
+    <header class="main-header">
+
+        <div class="header-container">
+
+            <a asp-controller="Home"
+               asp-action="Index"
+               class="brand">
+
+                <span class="brand-logo">
+                    TS
+                </span>
+
+                <span>
+                    TenderScore <strong>AI</strong>
+                </span>
+
+            </a>
+
+        </div>
+
+    </header>
+
+
+    <main>
+        @RenderBody()
+    </main>
+
+
+    <footer class="main-footer">
+
+        <p>
+            © 2026 TenderScore AI
+        </p>
+
+    </footer>
+
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="~/js/site.js"
+            asp-append-version="true"></script>
+
+    @await RenderSectionAsync(
+        "Scripts",
+        required: false)
+
+</body>
+
+</html>

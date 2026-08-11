@@ -1,0 +1,100 @@
+﻿@{
+    ViewData["Title"] = "TenderScore AI";
+}
+
+<div class="hero-section">
+
+    <div class="hero-content">
+
+        <div class="brand-badge">
+            TENDERSCORE AI
+        </div>
+
+        <h1>
+            Analisis Kelengkapan<br />
+            Dokumen Tender
+        </h1>
+
+        <p class="hero-description">
+            Upload dokumen penawaran dalam format PDF
+            dan dapatkan penilaian kelengkapan secara
+            otomatis menggunakan AI.
+        </p>
+
+        @if (TempData["Error"] is string errorMessage)
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        <form asp-controller="Home"
+              asp-action="Analyze"
+              method="post"
+              enctype="multipart/form-data"
+              id="uploadForm">
+
+            @Html.AntiForgeryToken()
+
+            <div class="upload-card" id="dropZone" tabindex="0">
+
+                <div class="upload-icon">
+                    📄
+                </div>
+
+                <h3>
+                    Upload Dokumen PDF
+                </h3>
+
+                <p>
+                    Pilih file penawaran yang ingin dianalisis
+                </p>
+
+                <label for="pdfFile" class="file-button">
+                    Pilih File PDF
+                </label>
+
+                <input type="file"
+                       id="pdfFile"
+                       name="pdfFile"
+                       accept=".pdf,application/pdf"
+                       hidden
+                       required />
+
+                <div id="fileStatus" class="file-status" aria-live="polite">
+                    <strong id="fileName">Belum ada file dipilih</strong>
+                    <span id="fileSize"></span>
+                </div>
+
+                <button type="button" id="clearFile" class="clear-file" hidden>Hapus file</button>
+
+                <div class="file-info">
+                    Format PDF • Maksimal 10 MB
+                </div>
+
+            </div>
+
+            <button type="submit"
+                    class="analyze-button"
+                    id="analyzeButton"
+                    disabled>
+
+                <span id="buttonText">
+                    ANALISIS DOKUMEN
+                </span>
+
+                <span id="buttonLoading"
+                      class="loading-content"
+                      style="display:none;">
+
+                    <span class="spinner"></span>
+                    Sedang Menganalisis...
+                </span>
+
+            </button>
+
+        </form>
+
+    </div>
+
+</div>

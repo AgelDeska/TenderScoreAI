@@ -1,0 +1,210 @@
+﻿@model TenderScoreAi.Models.TenderResult
+
+@{
+    ViewData["Title"] = "Hasil Analisis";
+
+    string scoreClass = Model.Score switch
+    {
+        1 => "score-1",
+        2 => "score-2",
+        3 => "score-3",
+        4 => "score-4",
+        5 => "score-5",
+        _ => "score-3"
+    };
+}
+
+<div class="result-page">
+
+    <div class="result-container">
+
+        <div class="result-header">
+
+            <div>
+                <div class="brand-badge">
+                    TENDERSCORE AI
+                </div>
+
+                <h1>
+                    Hasil Analisis
+                </h1>
+
+                <p class="file-name-result">
+                    📄 @ViewBag.FileName
+                </p>
+            </div>
+
+            <a asp-controller="Home"
+               asp-action="Index"
+               class="back-button">
+
+                ← Analisis File Lain
+
+            </a>
+
+        </div>
+
+
+        <!-- SCORE -->
+
+        <div class="score-card @scoreClass">
+
+            <div class="score-label">
+                SCORE KELENGKAPAN
+            </div>
+
+            <div class="score-number">
+                @Model.Score
+                <span>/ 5</span>
+            </div>
+
+            <div class="score-category">
+                @Model.Category
+            </div>
+
+        </div>
+
+
+        <!-- ALASAN -->
+
+        <div class="result-card">
+
+            <div class="card-title">
+                Alasan Penilaian
+            </div>
+
+            <p class="reason-text">
+                @Model.Reason
+            </p>
+
+        </div>
+
+
+        <div class="result-grid">
+
+            <!-- INFORMASI LENGKAP -->
+
+            <div class="result-card">
+
+                <div class="card-title">
+                    <span class="success-icon">✓</span>
+                    Informasi yang Ditemukan
+                </div>
+
+                @if (Model.CompleteItems != null &&
+                     Model.CompleteItems.Any())
+                {
+                    <ul class="item-list">
+
+                        @foreach (var item in Model.CompleteItems)
+                        {
+                            <li>
+                                <span class="check-icon">✓</span>
+                                <span>@item</span>
+                            </li>
+                        }
+
+                    </ul>
+                }
+                else
+                {
+                    <p class="empty-text">
+                        Tidak ada informasi yang terdeteksi.
+                    </p>
+                }
+
+            </div>
+
+
+            <!-- INFORMASI KURANG -->
+
+            <div class="result-card">
+
+                <div class="card-title">
+                    <span class="warning-icon">!</span>
+                    Informasi yang Belum Ditemukan
+                </div>
+
+                @if (Model.MissingItems != null &&
+                     Model.MissingItems.Any())
+                {
+                    <ul class="item-list missing-list">
+
+                        @foreach (var item in Model.MissingItems)
+                        {
+                            <li>
+                                <span class="missing-icon">!</span>
+                                <span>@item</span>
+                            </li>
+                        }
+
+                    </ul>
+                }
+                else
+                {
+                    <div class="complete-message">
+                        <span>✓</span>
+                        Semua informasi utama ditemukan.
+                    </div>
+                }
+
+            </div>
+
+        </div>
+
+
+        <!-- SCORE GUIDE -->
+
+        <div class="result-card">
+
+            <div class="card-title">
+                Panduan Score
+            </div>
+
+            <div class="score-guide">
+
+                <div>
+                    <strong>1</strong>
+                    <span>Sangat Tidak Lengkap</span>
+                </div>
+
+                <div>
+                    <strong>2</strong>
+                    <span>Tidak Lengkap</span>
+                </div>
+
+                <div>
+                    <strong>3</strong>
+                    <span>Cukup Lengkap</span>
+                </div>
+
+                <div>
+                    <strong>4</strong>
+                    <span>Lengkap</span>
+                </div>
+
+                <div>
+                    <strong>5</strong>
+                    <span>Sangat Lengkap</span>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="result-footer">
+
+            <a asp-controller="Home"
+               asp-action="Index"
+               class="analyze-button">
+
+                ANALISIS DOKUMEN LAIN
+
+            </a>
+
+        </div>
+
+    </div>
+
+</div>
