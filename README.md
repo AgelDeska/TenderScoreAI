@@ -1,226 +1,256 @@
 # TenderScore AI
 
-TenderScore AI adalah aplikasi web pembelajaran untuk menganalisis kelengkapan dokumen penawaran tender dalam format PDF menggunakan Google Gemini. Aplikasi menerima file PDF, mengirimkannya ke layanan AI, lalu menampilkan skor kelengkapan beserta alasan, informasi yang ditemukan, dan informasi yang belum ditemukan.
+TenderScore AI adalah aplikasi web berbasis ASP.NET Core MVC yang dibuat untuk mengevaluasi kelengkapan dokumen penawaran tender dalam format PDF. Aplikasi ini menggunakan Google Gemini untuk membaca isi dokumen, memeriksa informasi penting, dan menghasilkan skor evaluasi yang mencerminkan tingkat kelengkapan dokumen.
 
-> Aplikasi ini dibuat untuk pembelajaran. Hasil AI sebaiknya digunakan sebagai bantuan pemeriksaan awal, bukan sebagai satu-satunya dasar pengambilan keputusan tender.
+> Proyek ini dibuat sebagai studi kasus edukasi untuk memahami integrasi ASP.NET Core MVC dengan AI generatif, validasi file upload, dan parsing respons JSON dari API eksternal.
 
-## Tujuan Pembelajaran
+## Tujuan aplikasi
 
-Melalui proyek ini, kita dapat mempelajari:
+Aplikasi ini bertujuan untuk membantu pengguna:
 
-- pola aplikasi **ASP.NET Core MVC**;
-- penggunaan controller, model, dan Razor view;
-- dependency injection dengan `HttpClient`;
-- upload dan validasi file menggunakan `IFormFile`;
-- pemanggilan REST API secara asynchronous;
-- pengiriman file sebagai Base64 dalam request JSON;
-- parsing dan validasi respons JSON dari AI;
-- konfigurasi rahasia melalui `appsettings` atau environment variable;
-- penanganan error dan perlindungan formulir dengan antiforgery token.
+- mengunggah dokumen tender dalam format PDF;
+- memastikan file yang diupload valid dan aman untuk diproses;
+- menganalisis kelengkapan informasi penting di dalam dokumen;
+- menampilkan skor, kategori, alasan evaluasi, serta daftar item yang sudah lengkap dan yang belum lengkap;
+- memberikan gambaran awal mengenai kualitas dokumen tender sebelum proses tender lanjut dilakukan.
 
-## Teknologi
+## Teknologi yang digunakan
 
 - .NET 10
 - ASP.NET Core MVC
-- C# dengan nullable reference types
 - Razor Views
+- C#
 - Google Gemini API
-- HTML, CSS, dan JavaScript
+- Bootstrap
+- HTML, CSS, JavaScript
 
-## Struktur Folder Utama
+## Struktur folder proyek
 
 ```text
 TenderScoreAi/
 ├── Controllers/
-│   └── HomeController.cs       # Menerima request dan mengatur alur aplikasi
+│   └── HomeController.cs
 ├── Models/
-│   └── TenderResult.cs         # Bentuk data hasil analisis
+│   └── TenderResult.cs
 ├── Services/
-│   └── GeminiService.cs        # Integrasi dengan Google Gemini API
+│   └── GeminiService.cs
 ├── Views/
 │   ├── Home/
-│   │   ├── Index.cshtml        # Form upload PDF
-│   │   └── Result.cshtml       # Halaman hasil analisis
-│   └── Shared/                 # Layout dan view bersama
-├── wwwroot/                    # CSS, JavaScript, dan file statis
-├── Program.cs                  # Registrasi service dan routing
-├── appsettings.json            # Konfigurasi aplikasi
-└── TenderScoreAi.csproj        # File proyek .NET
+│   │   ├── Index.cshtml
+│   │   └── Result.cshtml
+│   └── Shared/
+│       └── _Layout.cshtml
+├── wwwroot/
+│   ├── css/
+│   ├── js/
+│   └── Images/
+├── appsettings.json
+├── appsettings.Development.json
+├── Program.cs
+├── TenderScoreAi.csproj
+├── README.md
+├── Properties/
+│   └── launchSettings.json
+├── obj/
+└── bin/
 ```
 
-## Cara Kerja Sistem
+## Penjelasan per folder
+
+### 1. Controllers
+Folder `Controllers` berisi kelas yang menangani permintaan web. Pada proyek ini, `HomeController` menangani halaman utama, validasi PDF, dan pemanggilan proses analisis.
+
+### 2. Models
+Folder `Models` berisi struktur data yang digunakan untuk hasil evaluasi. `TenderResult` adalah model utama yang menyimpan skor, kategori, alasan, item lengkap, dan item yang kurang.
+
+### 3. Services
+Folder `Services` berisi logika integrasi dengan API eksternal. `GeminiService` bertugas untuk:
+
+- membaca file PDF;
+- mengubah file menjadi Base64;
+- mengirim request ke Google Gemini;
+- menerima respons JSON;
+- mengubah hasil JSON menjadi model C#.
+
+### 4. Views
+Folder `Views` berisi tampilan UI aplikasi. `Index.cshtml` adalah halaman upload PDF, sedangkan `Result.cshtml` menampilkan hasil analisis.
+
+### 5. wwwroot
+Folder `wwwroot` berisi aset frontend seperti CSS, JavaScript, dan gambar. Folder ini dipakai oleh ASP.NET Core untuk melayani file statis.
+
+### 6. Program.cs
+File `Program.cs` adalah titik masuk aplikasi ASP.NET Core. Di sini berisi konfigurasi MVC, dependency injection, dan routing aplikasi.
+
+### 7. appsettings.json
+File ini berisi konfigurasi aplikasi, termasuk API key Gemini dan pengaturan umum.
+
+## Alur kerja aplikasi
 
 ```mermaid
 flowchart TD
-    A[User membuka halaman utama] --> B[Upload PDF]
+    A[User membuka halaman utama] --> B[Upload file PDF]
     B --> C[Validasi file]
-    C --> D[GeminiService membaca file PDF]
-    D --> E[Konversi PDF ke Base64]
+    C --> D[GeminiService membaca file pdf]
+    D --> E[Convert PDF ke Base64]
     E --> F[Request dikirim ke Gemini API]
-    F --> G[Response diparse menjadi TenderResult]
-    G --> H[Tampilan hasil di Result.cshtml]
-    C --> I[Pesan error jika file tidak valid]
+    F --> G[Response JSON diterima]
+    G --> H[Hasil diparse ke TenderResult]
+    H --> I[Hasil ditampilkan di halaman result]
 ```
 
-### 1. Pengguna mengunggah dokumen
+### Tahap 1: Upload PDF
+Pengguna membuka halaman utama dan memilih file PDF dari perangkat. Form upload mengirim file ke server menggunakan `multipart/form-data`.
 
-Form pada `Views/Home/Index.cshtml` mengirim file dengan metode `POST` ke endpoint `/Home/Analyze`. `multipart/form-data` diperlukan agar file dapat dikirim ke server.
+### Tahap 2: Validasi input
+Sebelum diproses, file diperiksa apakah:
 
-### 2. Controller melakukan validasi
+- file tidak kosong;
+- ukuran file tidak lebih dari 10 MB;
+- file memiliki ekstensi `.pdf`;
+- MIME type sesuai PDF;
+- file benar-benar PDF dengan signature `%PDF-`.
 
-`HomeController.Analyze` memeriksa beberapa hal:
+### Tahap 3: Pemanggilan Gemini API
+`GeminiService` menangani request ke API Gemini. Prosesnya meliputi:
 
-- file harus tersedia dan tidak kosong;
-- ukuran file maksimal 10 MB;
-- ekstensi dan MIME type harus PDF;
-- lima byte pertama harus memiliki signature `%PDF-`.
+1. membaca isi file PDF ke `MemoryStream`;
+2. mengubah isi PDF menjadi string base64;
+3. membangun request JSON yang berisi prompt serta data PDF;
+4. mengirim request ke endpoint `generateContent`;
+5. menerima respons BERFORMAT JSON.
 
-Validasi signature membantu mencegah file non-PDF yang hanya mengganti ekstensi namanya menjadi `.pdf`.
+### Tahap 4: Parsing hasil
+Respons AI kemudian diproses ke objek C# `TenderResult`.
 
-### 3. Service memanggil Gemini
+Model tersebut berisi:
 
-`GeminiService` menjalankan pekerjaan integrasi API:
+- `Score` untuk skor akhir
+- `Category` untuk kategori hasil
+- `Reason` untuk alasan penilaian
+- `CompleteItems` untuk item yang ditemukan
+- `MissingItems` untuk item yang belum lengkap
 
-1. mengambil API key dan nama model dari konfigurasi;
-2. membaca isi PDF ke memory stream;
-3. mengubah byte PDF menjadi Base64;
-4. membuat request `generateContent` dengan prompt dan data PDF;
-5. meminta respons dalam format JSON;
-6. mengirim request menggunakan `HttpClient` secara asynchronous.
+## Struktur model hasil
 
-Aplikasi tidak menyimpan file PDF ke database atau folder permanen.
-
-### 4. Respons AI diproses
-
-Respons Gemini berisi teks JSON yang kemudian diubah menjadi objek `TenderResult`:
-
-```json
+```csharp
+public class TenderResult
 {
-  "score": 4,
-  "category": "Lengkap",
-  "reason": "Sebagian besar informasi utama tersedia.",
-  "completeItems": ["Identitas vendor", "Total harga"],
-  "missingItems": ["Masa berlaku penawaran"]
+    public decimal Score { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string Reason { get; set; } = string.Empty;
+    public List<string> CompleteItems { get; set; } = new();
+    public List<string> MissingItems { get; set; } = new();
 }
 ```
 
-Nilai `score` harus berupa bilangan bulat dari 1 sampai 5. Kategori ditentukan kembali oleh aplikasi berdasarkan skor agar konsisten:
+## Skala penilaian
 
-| Skor | Kategori |
+| Score | Kategori |
 |---:|---|
-| 1 | Sangat Tidak Lengkap |
-| 2 | Tidak Lengkap |
-| 3 | Cukup Lengkap |
-| 4 | Lengkap |
-| 5 | Sangat Lengkap |
+| 1.00 - 1.99 | Sangat Tidak Lengkap |
+| 2.00 - 2.99 | Tidak Lengkap |
+| 3.00 - 3.99 | Cukup Lengkap |
+| 4.00 - 4.59 | Lengkap |
+| 4.60 - 5.00 | Sangat Lengkap |
 
-## Persiapan
+Jika seluruh informasi penting sudah ada dan tidak ada item kritis yang hilang, aplikasi menetapkan skor 5.00.
 
-1. Instal [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
-2. Buat API key Gemini melalui [Google AI Studio](https://aistudio.google.com/).
-3. Buka terminal pada folder yang berisi `TenderScoreAi.csproj`.
-4. Pastikan koneksi internet tersedia karena analisis dilakukan oleh layanan Gemini.
+## Persiapan project
 
-## Konfigurasi API Key
+### Prasyarat
 
-Untuk pengembangan lokal, ubah `appsettings.Development.json` atau gunakan **User Secrets**. Contoh struktur konfigurasi:
+- .NET 10 SDK
+- koneksi internet
+- akun Google AI Studio untuk mendapatkan API key Gemini
+
+### Konfigurasi API key
+
+Pada file `appsettings.Development.json` atau `appsettings.json`, tambahkan konfigurasi berikut:
 
 ```json
 {
   "Gemini": {
-    "ApiKey": "ISI_API_KEY_DI_SINI",
-    "Model": "gemini-flash-latest"
+    "ApiKey": "PASTE_YOUR_API_KEY_HERE",
+    "Model": "gemini-2.5-flash"
   }
 }
 ```
 
-Jangan memasukkan API key sungguhan ke Git atau membagikannya di README. Alternatif menggunakan environment variable pada PowerShell:
+Atau lewat environment variable:
 
 ```powershell
-$env:Gemini__ApiKey = "ISI_API_KEY_DI_SINI"
-$env:Gemini__Model = "gemini-flash-latest"
+$env:Gemini__ApiKey = "PASTE_YOUR_API_KEY_HERE"
+$env:Gemini__Model = "gemini-2.5-flash"
 ```
 
-Nama konfigurasi bertingkat menggunakan dua garis bawah: `Gemini__ApiKey` dibaca sebagai `Gemini:ApiKey` oleh ASP.NET Core.
+> Hindari menyimpan API key asli di repository publik atau hasil push ke GitHub.
 
-## Menjalankan Aplikasi
+## Menjalankan aplikasi
 
-Pulihkan dependency dan jalankan aplikasi:
+Masuk ke folder project lalu jalankan:
 
 ```powershell
 dotnet restore
 dotnet run
 ```
 
-Berdasarkan `Properties/launchSettings.json`, alamat lokal yang tersedia adalah:
+Setelah server berjalan, buka URL berikut di browser:
 
-- HTTP: `http://localhost:5161`
-- HTTPS: `https://localhost:7078`
+- `http://localhost:5161`
+- `https://localhost:7078`
 
-Buka salah satu alamat tersebut pada browser, pilih PDF, lalu tekan tombol analisis.
+## Endpoint utama
 
-Untuk membuat build tanpa menjalankan aplikasi:
+| Method | URL | Keterangan |
+|---|---|---|
+| GET | `/home` | Halaman upload PDF |
+| POST | `/home/analyze` | Mengirim file PDF untuk diproses |
+| GET | `/Home/Error` | Halaman error aplikasi |
 
-```powershell
-dotnet build
+## Contoh output hasil
+
+```json
+{
+  "score": 5.0,
+  "category": "Sangat Lengkap",
+  "reason": "Dokumen memiliki seluruh informasi penting yang dibutuhkan dan tidak ditemukan kekurangan signifikan.",
+  "completeItems": [
+    "Identitas perusahaan/vendor",
+    "Nomor surat penawaran",
+    "Tanggal surat penawaran",
+    "Detail barang atau jasa",
+    "Spesifikasi teknis",
+    "Rincian harga",
+    "Termin pembayaran",
+    "Waktu pengiriman",
+    "Kontak person"
+  ],
+  "missingItems": []
+}
 ```
 
-## Endpoint Utama
+## Keuntungan dan keterbatasan
 
-| Method | URL | Fungsi |
-|---|---|---|
-| GET | `/` | Menampilkan form upload |
-| GET | `/Home/Index` | Menampilkan form upload |
-| POST | `/Home/Analyze` | Memvalidasi dan menganalisis PDF |
-| GET | `/Home/Error` | Menampilkan halaman error |
+### Keuntungan
 
-## Penjelasan Konsep Penting
+- cocok untuk pembelajaran AI + ASP.NET Core
+- dapat dipakai untuk mengecek dokumen tender secara cepat
+- mendorong pemahaman tentang API dan JSON parsing
+- memudahkan melihat pola evaluasi berbasis konteks dokumen
 
-### Dependency Injection
+### Keterbatasan
 
-Pada `Program.cs`, `AddHttpClient<GeminiService>()` mendaftarkan `GeminiService` dan `HttpClient` ke dependency injection container. Controller kemudian menerima `GeminiService` melalui constructor, sehingga controller tidak perlu membuat service secara manual.
+- hasil evaluasi tergantung kualitas prompt dan model AI
+- AI bisa menghasilkan interpretasi yang kurang presisi jika dokumen tidak jelas
+- belum ada database untuk menyimpan riwayat analisis
+- belum ada autentikasi, user management, atau sistem log yang lengkap
 
-### Asynchronous Programming
+## Catatan penting
 
-Operasi yang menunggu proses I/O, seperti membaca upload dan memanggil API, menggunakan `async` dan `await`. Dengan demikian, thread server tidak perlu tertahan selama menunggu respons jaringan.
-
-### Model Binding
-
-Parameter `IFormFile? pdfFile` pada action controller diisi otomatis oleh ASP.NET Core dari input file yang memiliki atribut `name="pdfFile"`.
-
-### Antiforgery Token
-
-Form POST menyertakan `@Html.AntiForgeryToken()`, sedangkan action memakai `[ValidateAntiForgeryToken]`. Kombinasi ini membantu mencegah request palsu dari situs lain.
-
-### Validasi Respons
-
-Aplikasi tidak langsung mempercayai respons AI. JSON diparse, skor diperiksa agar berada pada rentang 1–5, alasan diwajibkan terisi, dan daftar hasil diinisialisasi jika null.
-
-## Penanganan Error
-
-Beberapa kondisi yang ditangani aplikasi:
-
-- file kosong atau tidak dipilih;
-- file lebih besar dari 10 MB;
-- file bukan PDF atau signature PDF tidak valid;
-- API key belum dikonfigurasi;
-- koneksi ke Gemini gagal atau timeout;
-- API key/model tidak valid;
-- layanan AI sedang terkena rate limit;
-- respons AI tidak sesuai format yang diharapkan.
-
-Pesan error dikirim melalui `TempData`, lalu pengguna diarahkan kembali ke halaman upload.
-
-## Batasan dan Pengembangan Lanjutan
-
-- Skor AI dapat berubah tergantung isi dokumen dan respons model.
-- PDF dikirim ke layanan eksternal, sehingga dokumen sensitif perlu ditangani sesuai kebijakan keamanan organisasi.
-- Belum ada penyimpanan riwayat analisis.
-- Belum ada autentikasi dan otorisasi pengguna.
-- Pengujian unit dan integrasi dapat ditambahkan untuk controller serta `GeminiService`.
-- Untuk produksi, API key sebaiknya disimpan pada secret manager, bukan file konfigurasi.
-- Batas ukuran request, logging, retry terkontrol, dan rate limiting dapat diperkuat sebelum deployment produksi.
+- Aplikasi ini bergantung pada Gemini API eksternal.
+- File PDF tidak disimpan ke database untuk kebutuhan utama aplikasi.
+- Hasil dari AI bersifat alat bantu, sehingga tetap perlu dikonfirmasi secara manual oleh user.
 
 ## Lisensi
 
-Proyek ini digunakan sebagai bahan pembelajaran dan pengembangan internal.
+Proyek ini dibuat untuk pembelajaran dan pengembangan aplikasi evaluasi kelengkapan dokumen tender berbasis AI.
