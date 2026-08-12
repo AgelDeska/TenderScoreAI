@@ -19,7 +19,7 @@ obj/
 # Environment
 .env
 
-# OS
+# OS    
 .DS_Store
 Thumbs.db
 

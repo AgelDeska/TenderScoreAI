@@ -2,99 +2,347 @@
     ViewData["Title"] = "TenderScore AI";
 }
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+    :root {
+        --primary: #2563eb;
+        --primary-dark: #1d4ed8;
+        --primary-soft: #eff6ff;
+        --neutral-900: #0f172a;
+        --neutral-600: #475569;
+        --neutral-400: #94a3b8;
+        --neutral-100: #f1f5f9;
+        --danger: #ef4444;
+        --success: #10b981;
+        --font-main: 'Inter', sans-serif;
+        --font-display: 'Plus Jakarta Sans', sans-serif;
+        --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    .hero-section {
+        min-height: 90vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 40px 20px;
+        background: radial-gradient(at 0% 0%, rgba(37, 99, 235, 0.05) 0px, transparent 50%), 
+                    radial-gradient(at 100% 100%, rgba(37, 99, 235, 0.05) 0px, transparent 50%);
+        font-family: var(--font-main);
+    }
+
+    .hero-content {
+        width: 100%;
+        max-width: 480px;
+        text-align: center;
+    }
+
+    .brand-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 12px;
+        background: var(--primary-soft);
+        color: var(--primary);
+        border-radius: 100px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        margin-bottom: 24px;
+        text-transform: uppercase;
+    }
+
+    .hero-content h1 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: clamp(28px, 5vw, 36px);
+        color: var(--neutral-900);
+        line-height: 1.2;
+        margin-bottom: 16px;
+        letter-spacing: -0.02em;
+    }
+
+    .hero-description {
+        color: var(--neutral-600);
+        font-size: 16px;
+        line-height: 1.6;
+        margin-bottom: 40px;
+    }
+
+    /* Modern Upload Card */
+    .upload-container {
+        background: #ffffff;
+        border: 2px dashed #e2e8f0;
+        border-radius: 24px;
+        padding: 40px 32px;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .upload-container:hover, .upload-container.is-dragover {
+        border-color: var(--primary);
+        background: var(--primary-soft);
+    }
+
+    .upload-icon-wrapper {
+        width: 64px;
+        height: 64px;
+        background: var(--neutral-100);
+        border-radius: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 20px;
+        font-size: 28px;
+        transition: transform 0.3s ease;
+    }
+
+    .upload-container:hover .upload-icon-wrapper {
+        transform: translateY(-5px);
+        background: white;
+        color: var(--primary);
+    }
+
+    .upload-container h3 {
+        font-size: 18px;
+        font-weight: 600;
+        color: var(--neutral-900);
+        margin-bottom: 8px;
+    }
+
+    .upload-container p {
+        font-size: 14px;
+        color: var(--neutral-600);
+        margin-bottom: 0;
+    }
+
+    /* File Status Overlay */
+    .file-ready-ui {
+        display: none;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .file-ready-ui.show { display: block; }
+    .initial-ui.hide { display: none; }
+
+    #fileNameDisplay {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--primary);
+        background: white;
+        padding: 8px 12px;
+        border-radius: 8px;
+        display: inline-block;
+        margin-top: 12px;
+        border: 1px solid rgba(37, 99, 235, 0.2);
+    }
+
+    /* Primary Action Button */
+    .btn-analyze {
+        width: 100%;
+        margin-top: 24px;
+        padding: 16px;
+        border-radius: 14px;
+        border: none;
+        background: var(--neutral-900);
+        color: white;
+        font-weight: 600;
+        font-size: 15px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .btn-analyze:hover:not(:disabled) {
+        background: #000;
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px -10px rgba(0,0,0,0.3);
+    }
+
+    .btn-analyze:disabled {
+        background: var(--neutral-100);
+        color: var(--neutral-400);
+        cursor: not-allowed;
+    }
+
+    .btn-analyze.loading {
+        background: var(--primary);
+    }
+
+    /* Alert Styling */
+    .alert-minimal {
+        background: #fef2f2;
+        border: 1px solid #fee2e2;
+        color: var(--danger);
+        padding: 12px;
+        border-radius: 12px;
+        font-size: 14px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .clear-selection {
+        color: var(--danger);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        margin-top: 15px;
+        display: inline-block;
+        cursor: pointer;
+    }
+
+    .clear-selection:hover { text-decoration: underline; }
+
+    @@keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-top-color: #fff;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+    }
+
+    @@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
 <div class="hero-section">
-
     <div class="hero-content">
-
-        <div class="brand-badge">
-            TENDERSCORE AI
+        
+        <div class="brand-tag">
+            <span>Powered by GEMINI AI</span>
         </div>
 
-        <h1>
-            Analisis Kelengkapan<br />
-            Dokumen Tender
-        </h1>
-
+        <h1>Analisis Tender Jadi Lebih Cepat.</h1>
+        
         <p class="hero-description">
-            Upload dokumen penawaran dalam format PDF
-            dan dapatkan penilaian kelengkapan secara
-            otomatis menggunakan AI.
+            Validasi kelengkapan dokumen penawaran Anda secara instan menggunakan kecerdasan buatan.
         </p>
 
         @if (TempData["Error"] is string errorMessage)
         {
-            <div class="alert alert-danger" role="alert">
+            <div class="alert-minimal" role="alert">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 @errorMessage
             </div>
         }
 
-        <form asp-controller="Home"
-              asp-action="Analyze"
-              method="post"
-              enctype="multipart/form-data"
-              id="uploadForm">
-
+        <form asp-controller="Home" asp-action="Analyze" method="post" enctype="multipart/form-data" id="uploadForm">
             @Html.AntiForgeryToken()
-
-            <div class="upload-card" id="dropZone" tabindex="0">
-
-                <div class="upload-icon">
-                    📄
+            
+            <div class="upload-container" id="dropZone" tabindex="0">
+                <input type="file" id="pdfFile" name="pdfFile" accept=".pdf" hidden required />
+                
+                <!-- State: Empty -->
+                <div id="initialUI" class="initial-ui">
+                    <div class="upload-icon-wrapper">
+                        <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                    </div>
+                    <h3>Pilih dokumen PDF</h3>
+                    <p>Klik atau drop file di sini (Maks 10MB)</p>
                 </div>
 
-                <h3>
-                    Upload Dokumen PDF
-                </h3>
-
-                <p>
-                    Pilih file penawaran yang ingin dianalisis
-                </p>
-
-                <label for="pdfFile" class="file-button">
-                    Pilih File PDF
-                </label>
-
-                <input type="file"
-                       id="pdfFile"
-                       name="pdfFile"
-                       accept=".pdf,application/pdf"
-                       hidden
-                       required />
-
-                <div id="fileStatus" class="file-status" aria-live="polite">
-                    <strong id="fileName">Belum ada file dipilih</strong>
-                    <span id="fileSize"></span>
+                <!-- State: Selected -->
+                <div id="fileReadyUI" class="file-ready-ui">
+                    <div class="upload-icon-wrapper" style="color: var(--success); background: #ecfdf5;">
+                        <svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <h3>File siap dianalisis</h3>
+                    <div id="fileNameDisplay"></div>
+                    <br>
+                    <span class="clear-selection" id="clearBtn">Ganti file</span>
                 </div>
-
-                <button type="button" id="clearFile" class="clear-file" hidden>Hapus file</button>
-
-                <div class="file-info">
-                    Format PDF • Maksimal 10 MB
-                </div>
-
             </div>
 
-            <button type="submit"
-                    class="analyze-button"
-                    id="analyzeButton"
-                    disabled>
-
-                <span id="buttonText">
-                    ANALISIS DOKUMEN
-                </span>
-
-                <span id="buttonLoading"
-                      class="loading-content"
-                      style="display:none;">
-
-                    <span class="spinner"></span>
-                    Sedang Menganalisis...
-                </span>
-
+            <button type="submit" class="btn-analyze" id="analyzeBtn" disabled>
+                <span id="btnText">Mulai Analisis</span>
+                <div id="btnLoading" style="display: none;" class="spinner"></div>
             </button>
-
         </form>
 
     </div>
-
 </div>
+
+<script>
+    (function () {
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('pdfFile');
+        const initialUI = document.getElementById('initialUI');
+        const fileReadyUI = document.getElementById('fileReadyUI');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const clearBtn = document.getElementById('clearBtn');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const form = document.getElementById('uploadForm');
+
+        function updateUI(file) {
+            if (file) {
+                fileNameDisplay.textContent = file.name;
+                initialUI.classList.add('hide');
+                fileReadyUI.classList.add('show');
+                analyzeBtn.disabled = false;
+            } else {
+                initialUI.classList.remove('hide');
+                fileReadyUI.classList.remove('show');
+                analyzeBtn.disabled = true;
+                fileInput.value = '';
+            }
+        }
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) updateUI(fileInput.files[0]);
+        });
+
+        clearBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            updateUI(null);
+        });
+
+        // Drag and drop logic
+        ['dragenter', 'dragover'].forEach(name => {
+            dropZone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('is-dragover');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(name => {
+            dropZone.addEventListener(name, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('is-dragover');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length) {
+                fileInput.files = files;
+                updateUI(files[0]);
+            }
+        });
+
+        form.addEventListener('submit', () => {
+            analyzeBtn.disabled = true;
+            analyzeBtn.classList.add('loading');
+            document.getElementById('btnText').textContent = 'Menganalisis...';
+            document.getElementById('btnLoading').style.display = 'block';
+        });
+    })();
+</script>

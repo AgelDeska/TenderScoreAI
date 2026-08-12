@@ -3,208 +3,394 @@
 @{
     ViewData["Title"] = "Hasil Analisis";
 
-    string scoreClass = Model.Score switch
+    // Mapping warna berdasarkan rentang score untuk UI modern
+    string themeColor = Model.Score switch
     {
-        1 => "score-1",
-        2 => "score-2",
-        3 => "score-3",
-        4 => "score-4",
-        5 => "score-5",
-        _ => "score-3"
+        < 2.00m => "#ef4444", // Sangat Tidak Lengkap -> merah
+        < 3.00m => "#f59e0b", // Tidak Lengkap -> amber
+        < 4.00m => "#3b82f6", // Cukup Lengkap -> biru
+        < 4.60m => "#6366f1", // Lengkap -> indigo
+        _ => "#10b981" // Sangat Lengkap -> emerald
     };
 }
 
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+    :root {
+        --primary: @themeColor;
+        --neutral-900: #0f172a;
+        --neutral-600: #475569;
+        --neutral-400: #94a3b8;
+        --neutral-100: #f1f5f9;
+        --bg-subtle: #f8fafc;
+        --font-main: 'Inter', sans-serif;
+        --font-display: 'Plus Jakarta Sans', sans-serif;
+        --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    body {
+        background-color: var(--bg-subtle);
+        font-family: var(--font-main);
+        color: var(--neutral-900);
+    }
+
+    .result-page {
+        padding: 60px 20px;
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    /* Header Styling */
+    .result-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        margin-bottom: 40px;
+        gap: 20px;
+    }
+
+    .brand-tag {
+        display: inline-flex;
+        padding: 6px 12px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 100px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        margin-bottom: 16px;
+        text-transform: uppercase;
+        color: var(--neutral-600);
+    }
+
+    .result-header h1 {
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 32px;
+        margin: 0 0 8px;
+        letter-spacing: -0.02em;
+    }
+
+    .file-name-display {
+        font-family: var(--font-mono);
+        font-size: 14px;
+        color: var(--neutral-600);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-secondary {
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--neutral-600);
+        padding: 10px 18px;
+        border-radius: 10px;
+        background: white;
+        border: 1px solid #e2e8f0;
+        transition: all 0.2s ease;
+    }
+
+    .btn-secondary:hover {
+        background: var(--neutral-100);
+        color: var(--neutral-900);
+    }
+
+    /* Score Hero Card */
+    .score-hero {
+        background: white;
+        border-radius: 24px;
+        padding: 40px;
+        display: flex;
+        align-items: center;
+        gap: 40px;
+        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 10px 15px -3px rgba(0,0,0,0.03);
+        margin-bottom: 32px;
+        border: 1px solid white;
+    }
+
+    .score-circle {
+        width: 140px;
+        height: 140px;
+        border-radius: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: var(--primary);
+        color: white;
+        flex-shrink: 0;
+        box-shadow: 0 10px 25px -5px @(themeColor)40;
+    }
+
+    .score-value {
+        font-size: 48px;
+        font-weight: 800;
+        line-height: 1;
+        font-family: var(--font-display);
+    }
+
+    .score-max {
+        font-size: 14px;
+        opacity: 0.8;
+        font-weight: 600;
+    }
+
+    .score-info h2 {
+        font-family: var(--font-display);
+        font-size: 24px;
+        margin: 0 0 12px;
+        color: var(--primary);
+    }
+
+    .reason-text {
+        color: var(--neutral-600);
+        font-size: 16px;
+        line-height: 1.6;
+        margin: 0;
+    }
+
+    /* Grid Layout */
+    .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-bottom: 32px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 20px;
+        padding: 28px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .card-label {
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--neutral-400);
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .item-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+
+    .item-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 10px 0;
+        font-size: 15px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .item-list li:last-child { border-bottom: none; }
+
+    .icon-box {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .icon-success { background: #ecfdf5; color: #10b981; }
+    .icon-missing { background: #fef2f2; color: #ef4444; }
+
+    /* Score Guide */
+    .guide-box {
+        display: flex;
+        justify-content: space-between;
+        background: var(--neutral-100);
+        padding: 20px;
+        border-radius: 16px;
+        gap: 10px;
+    }
+
+    .guide-item {
+        text-align: center;
+        flex: 1;
+    }
+
+    .guide-num {
+        display: block;
+        font-weight: 800;
+        font-size: 14px;
+        margin-bottom: 4px;
+    }
+
+    .guide-label {
+        font-size: 11px;
+        color: var(--neutral-600);
+        font-weight: 500;
+    }
+
+    .guide-item.active {
+        color: var(--primary);
+        font-weight: 700;
+    }
+
+    .guide-item.active .guide-num {
+        color: var(--primary);
+    }
+
+    .guide-item.active .guide-label {
+        color: var(--primary);
+    }
+
+    /* Footer Action */
+    .result-footer {
+        text-align: center;
+        margin-top: 48px;
+    }
+
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--neutral-900);
+        color: white;
+        padding: 16px 32px;
+        border-radius: 14px;
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 20px -10px rgba(0,0,0,0.3);
+    }
+
+    @@media (max-width: 768px) {
+        .result-header { flex-direction: column; align-items: flex-start; }
+        .score-hero { flex-direction: column; text-align: center; padding: 30px; }
+        .detail-grid { grid-template-columns: 1fr; }
+        .guide-box { display: grid; grid-template-columns: 1fr 1fr; }
+    }
+</style>
+
 <div class="result-page">
-
-    <div class="result-container">
-
-        <div class="result-header">
-
-            <div>
-                <div class="brand-badge">
-                    TENDERSCORE AI
-                </div>
-
-                <h1>
-                    Hasil Analisis
-                </h1>
-
-                <p class="file-name-result">
-                    📄 @ViewBag.FileName
-                </p>
+    
+    <div class="result-header">
+        <div>
+            <div class="brand-tag">Analysis Report</div>
+            <h1>Hasil Analisis</h1>
+            <div class="file-name-display">
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                @ViewBag.FileName
             </div>
+        </div>
+        <a asp-controller="Home" asp-action="Index" class="btn-secondary">
+            ← Kembali
+        </a>
+    </div>
 
-            <a asp-controller="Home"
-               asp-action="Index"
-               class="back-button">
+    <!-- Score Hero Card -->
+    <div class="score-hero">
+        <div class="score-circle">
+            <span class="score-value">@Model.Score</span>
+            <span class="score-max">dari 5</span>
+        </div>
+        <div class="score-info">
+            <h2>@Model.Category</h2>
+            <p class="reason-text">@Model.Reason</p>
+        </div>
+    </div>
 
-                ← Analisis File Lain
-
-            </a>
-
+    <div class="detail-grid">
+        <!-- Found Items -->
+        <div class="card">
+            <div class="card-label">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                Informasi Ditemukan
+            </div>
+            @if (Model.CompleteItems?.Any() == true)
+            {
+                <ul class="item-list">
+                    @foreach (var item in Model.CompleteItems)
+                    {
+                        <li>
+                            <div class="icon-box icon-success">
+                                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="4" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <span>@item</span>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p style="color: var(--neutral-400); font-size: 14px; italic">Data tidak ditemukan.</p>
+            }
         </div>
 
-
-        <!-- SCORE -->
-
-        <div class="score-card @scoreClass">
-
-            <div class="score-label">
-                SCORE KELENGKAPAN
+        <!-- Missing Items -->
+        <div class="card">
+            <div class="card-label">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                Perlu Perhatian
             </div>
-
-            <div class="score-number">
-                @Model.Score
-                <span>/ 5</span>
-            </div>
-
-            <div class="score-category">
-                @Model.Category
-            </div>
-
+            @if (Model.MissingItems?.Any() == true)
+            {
+                <ul class="item-list">
+                    @foreach (var item in Model.MissingItems)
+                    {
+                        <li>
+                            <div class="icon-box icon-missing">
+                                <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="4" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </div>
+                            <span>@item</span>
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <div style="background: #ecfdf5; color: #065f46; padding: 12px; border-radius: 12px; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                     Dokumen sudah sangat lengkap.
+                </div>
+            }
         </div>
+    </div>
 
-
-        <!-- ALASAN -->
-
-        <div class="result-card">
-
-            <div class="card-title">
-                Alasan Penilaian
-            </div>
-
-            <p class="reason-text">
-                @Model.Reason
-            </p>
-
+    <!-- Score Guide -->
+    <div class="card" style="padding: 20px;">
+        <div class="card-label" style="margin-bottom: 15px; font-size: 11px;">Indikator Penilaian</div>
+        <div class="guide-box">
+            @for (int i = 1; i <= 5; i++)
+            {
+                string label = i switch { 1 => "Sangat Kurang", 2 => "Kurang", 3 => "Cukup", 4 => "Lengkap", 5 => "Sangat Lengkap", _ => "" };
+                bool isActive = Model.Score >= i - 0.5m && Model.Score < i + 0.5m;
+                <div class="guide-item @(isActive ? "active" : "")" style="@(isActive ? $"background: {themeColor}14; border-radius: 12px; padding: 12px 8px;" : "")">
+                    <span class="guide-num">@i</span>
+                    <span class="guide-label">@label</span>
+                </div>
+            }
         </div>
+    </div>
 
-
-        <div class="result-grid">
-
-            <!-- INFORMASI LENGKAP -->
-
-            <div class="result-card">
-
-                <div class="card-title">
-                    <span class="success-icon">✓</span>
-                    Informasi yang Ditemukan
-                </div>
-
-                @if (Model.CompleteItems != null &&
-                     Model.CompleteItems.Any())
-                {
-                    <ul class="item-list">
-
-                        @foreach (var item in Model.CompleteItems)
-                        {
-                            <li>
-                                <span class="check-icon">✓</span>
-                                <span>@item</span>
-                            </li>
-                        }
-
-                    </ul>
-                }
-                else
-                {
-                    <p class="empty-text">
-                        Tidak ada informasi yang terdeteksi.
-                    </p>
-                }
-
-            </div>
-
-
-            <!-- INFORMASI KURANG -->
-
-            <div class="result-card">
-
-                <div class="card-title">
-                    <span class="warning-icon">!</span>
-                    Informasi yang Belum Ditemukan
-                </div>
-
-                @if (Model.MissingItems != null &&
-                     Model.MissingItems.Any())
-                {
-                    <ul class="item-list missing-list">
-
-                        @foreach (var item in Model.MissingItems)
-                        {
-                            <li>
-                                <span class="missing-icon">!</span>
-                                <span>@item</span>
-                            </li>
-                        }
-
-                    </ul>
-                }
-                else
-                {
-                    <div class="complete-message">
-                        <span>✓</span>
-                        Semua informasi utama ditemukan.
-                    </div>
-                }
-
-            </div>
-
-        </div>
-
-
-        <!-- SCORE GUIDE -->
-
-        <div class="result-card">
-
-            <div class="card-title">
-                Panduan Score
-            </div>
-
-            <div class="score-guide">
-
-                <div>
-                    <strong>1</strong>
-                    <span>Sangat Tidak Lengkap</span>
-                </div>
-
-                <div>
-                    <strong>2</strong>
-                    <span>Tidak Lengkap</span>
-                </div>
-
-                <div>
-                    <strong>3</strong>
-                    <span>Cukup Lengkap</span>
-                </div>
-
-                <div>
-                    <strong>4</strong>
-                    <span>Lengkap</span>
-                </div>
-
-                <div>
-                    <strong>5</strong>
-                    <span>Sangat Lengkap</span>
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div class="result-footer">
-
-            <a asp-controller="Home"
-               asp-action="Index"
-               class="analyze-button">
-
-                ANALISIS DOKUMEN LAIN
-
-            </a>
-
-        </div>
-
+    <div class="result-footer">
+        <a asp-controller="Home" asp-action="Index" class="btn-primary">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+            Analisis Dokumen Baru
+        </a>
     </div>
 
 </div>

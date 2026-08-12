@@ -2,75 +2,180 @@
 <html lang="id">
 
 <head>
-
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - TenderScore AI</title>
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0" />
+    <!-- Fonts - Menggunakan font yang sama dengan Index & Result -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
 
-    <title>
-        @ViewData["Title"] - TenderScore AI
-    </title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    
+    <style>
+        :root {
+            --primary: #2563eb;
+            --neutral-900: #0f172a;
+            --neutral-600: #475569;
+            --neutral-400: #94a3b8;
+            --neutral-100: #f1f5f9;
+            --font-main: 'Inter', sans-serif;
+            --font-display: 'Plus Jakarta Sans', sans-serif;
+        }
 
-    <link rel="stylesheet"
-          href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+        body {
+            font-family: var(--font-main);
+            color: var(--neutral-900);
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
 
-    <link rel="stylesheet"
-          href="~/css/site.css"
-          asp-append-version="true" />
+        /* Modern Header / Navbar */
+        .main-header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        }
 
+        .navbar {
+            height: 72px;
+            padding: 0;
+        }
+
+        .navbar-brand {
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 20px;
+            letter-spacing: -0.02em;
+            color: var(--neutral-900) !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .navbar-brand::before {
+    content: "";
+    display: inline-block;
+    width: 35px;
+    height: 35px;
+    
+    /* Gunakan background-image, bukan background saja */
+    background-image: url('../Images/TenderScoreAiLOGO.png'); 
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    
+    /* WAJIB: Hapus warna background dan gradient lama */
+    background-color: transparent !important; 
+    background-image: url('../Images/TenderScoreAiLOGO.png'), none !important;
+}
+
+        
+
+        /* Main Content Adjustments */
+        main {
+            padding-top: 72px; /* Menghindari konten tertutup header fixed */
+            min-height: calc(100vh - 140px);
+        }
+
+        /* Modern Footer */
+        .main-footer {
+            padding: 40px 0;
+            background: white;
+            border-top: 1px solid var(--neutral-100);
+            color: var(--neutral-400);
+            font-size: 14px;
+        }
+
+        .footer-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .copyright-text {
+            margin: 0;
+            font-weight: 500;
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 24px;
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .footer-links a {
+            color: var(--neutral-600);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .footer-links a:hover {
+            color: var(--primary);
+        }
+
+        @@media (max-width: 768px) {
+            .footer-content {
+                flex-direction: column;
+                gap: 16px;
+                text-align: center;
+            }
+        }
+    </style>
+
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 
 <body>
 
     <header class="main-header">
+        <nav class="navbar">
+            <div class="container">
+                <a asp-controller="Home" asp-action="Index" class="navbar-brand">
+                    TenderScore <span style="color: var(--primary)">AI</span>
+                </a>
+                
+                <!-- Navigasi Tambahan (Opsional) -->
 
-        <div class="header-container">
-
-            <a asp-controller="Home"
-               asp-action="Index"
-               class="brand">
-
-                <span class="brand-logo">
-                    TS
-                </span>
-
-                <span>
-                    TenderScore <strong>AI</strong>
-                </span>
-
-            </a>
-
-        </div>
-
+            </div>
+        </nav>
     </header>
 
-
-    <main>
+    <main role="main">
         @RenderBody()
     </main>
 
-
     <footer class="main-footer">
-
-        <p>
-            © 2026 TenderScore AI
-        </p>
-
+        <div class="container">
+            <div class="footer-content">
+                <p class="copyright-text">
+                    &copy; 2026 <strong>TenderScore AI</strong>. Proyek Analisis Dokumen Pintar.
+                </p>
+                <ul class="footer-links">
+                    <li><a href="#">Privacy</a></li>
+                    <li><a href="#">Terms</a></li>
+                    <li><a href="#">Support</a></li>
+                </ul>
+            </div>
+        </div>
     </footer>
 
-
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
 
-    <script src="~/js/site.js"
-            asp-append-version="true"></script>
-
-    @await RenderSectionAsync(
-        "Scripts",
-        required: false)
+    @await RenderSectionAsync("Scripts", required: false)
 
 </body>
-
 </html>

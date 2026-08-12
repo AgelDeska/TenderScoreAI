@@ -1,48 +1,121 @@
-﻿/* Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-for details on configuring this project to bundle and minify static web assets. */
+﻿/* 
+    TenderScore AI - Global Styles 
+    Modern SaaS/Tech Theme
+*/
 
-a.navbar-brand {
-  white-space: normal;
-  text-align: center;
-  word-break: break-all;
+:root {
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --neutral-900: #0f172a;
+    --neutral-800: #1e293b;
+    --neutral-600: #475569;
+    --neutral-400: #94a3b8;
+    --neutral-100: #f1f5f9;
+    --bg-body: #ffffff;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 
+html {
+    font-size: 16px;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin-bottom: 0;
+    color: var(--neutral-900);
+    background-color: var(--bg-body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* Link Styling */
 a {
-  color: #0077cc;
+    color: var(--primary);
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+a:hover {
+    color: var(--primary-hover);
+    text-decoration: none;
+}
+
+/* Button Overrides */
+.btn {
+    font-weight: 600;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+    background-color: var(--neutral-900);
+    border-color: var(--neutral-900);
+    color: #fff;
 }
 
-.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
+.btn-primary:hover, .btn-primary:focus {
+    background-color: #000;
+    border-color: #000;
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
 }
 
-.border-top {
-  border-top: 1px solid #e5e5e5;
-}
-.border-bottom {
-  border-bottom: 1px solid #e5e5e5;
+.btn-primary:disabled {
+    background-color: var(--neutral-100);
+    border-color: var(--neutral-100);
+    color: var(--neutral-400);
 }
 
+/* Navbar Brand Styling */
+.navbar-brand {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+/* Helpers & Utilities */
 .box-shadow {
-  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
+    box-shadow: var(--shadow-sm);
 }
 
-button.accept-policy {
-  font-size: 1rem;
-  line-height: inherit;
+.border-top { border-top: 1px solid var(--neutral-100); }
+.border-bottom { border-bottom: 1px solid var(--neutral-100); }
+
+/* Focus States for Accessibility */
+button:focus-visible, 
+a:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
 }
 
+/* Layout Padding */
+main {
+    flex: 1;
+}
+
+/* Custom Selection Color */
+::selection {
+    background: rgba(37, 99, 235, 0.1);
+    color: var(--primary);
+}
+
+/* Responsive Fixes */
+@media (max-width: 768px) {
+    .container {
+        padding-left: 20px;
+        padding-right: 20px;
+    }
+}
+
+/* 
+   Hapus gaya footer absolute bawaan ASP.NET 
+   karena kita menggunakan flexbox di layout 
+*/
 .footer {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  white-space: nowrap;
-  line-height: 60px;
+    width: 100%;
+    white-space: nowrap;
+    line-height: 60px;
 }

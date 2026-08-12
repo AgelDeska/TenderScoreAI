@@ -52,16 +52,14 @@ TenderScoreAi/
 
 ```mermaid
 flowchart TD
-    A[Pengguna membuka halaman utama] --> B[Memilih file PDF]
-    B --> C[HomeController memvalidasi file]
-    C -->|Valid| D[GeminiService membaca file]
-    D --> E[PDF diubah menjadi Base64]
+    A[User membuka halaman utama] --> B[Upload PDF]
+    B --> C[Validasi file]
+    C --> D[GeminiService membaca file PDF]
+    D --> E[Konversi PDF ke Base64]
     E --> F[Request dikirim ke Gemini API]
-    F --> G[Respons JSON diterima]
-    G --> H[Respons diparse menjadi TenderResult]
-    H --> I[Result.cshtml menampilkan hasil]
-    C -->|Tidak valid| J[Pesan error ditampilkan]
-    F -->|Gagal| J
+    F --> G[Response diparse menjadi TenderResult]
+    G --> H[Tampilan hasil di Result.cshtml]
+    C --> I[Pesan error jika file tidak valid]
 ```
 
 ### 1. Pengguna mengunggah dokumen
