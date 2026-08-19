@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using TenderScoreAi.Models;
@@ -6,22 +7,25 @@ namespace TenderScoreAi.Services;
 
 public class GeminiService
 {
+    private const int MaxAttempts = 3;
     private readonly HttpClient _httpClient;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<GeminiService> _logger;
 
     public GeminiService(
         HttpClient httpClient,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<GeminiService> logger)
     {
         _httpClient = httpClient;
         _configuration = configuration;
+        _logger = logger;
     }
 
     public async Task<TenderResult> AnalyzePdfAsync(
         Stream pdfStream,
         string fileName)
     {
-        // Ambil API Key dan Model dari appsettings.json
         var apiKey = _configuration["Gemini:ApiKey"];
         var model = _configuration["Gemini:Model"]
                     ?? "gemini-2.5-flash";
@@ -29,15 +33,10 @@ public class GeminiService
         if (string.IsNullOrEmpty(apiKey))
             throw new Exception("API Key Gemini belum tersedia.");
 
-        // Ubah PDF menjadi Base64
         using var memoryStream = new MemoryStream();
-
         await pdfStream.CopyToAsync(memoryStream);
 
-        var pdfBase64 = Convert.ToBase64String(
-            memoryStream.ToArray());
-
-        // Request ke Gemini
+        var pdfBase64 = Convert.ToBase64String(memoryStream.ToArray());
         var requestBody = new
         {
             contents = new[]
@@ -46,10 +45,7 @@ public class GeminiService
                 {
                     parts = new object[]
                     {
-                        new
-                        {
-                            text = BuildPrompt(fileName)
-                        },
+                        new { text = BuildPrompt(fileName) },
                         new
                         {
                             inlineData = new
@@ -61,423 +57,377 @@ public class GeminiService
                     }
                 }
             },
-
             generationConfig = new
             {
                 responseMimeType = "application/json"
             }
         };
 
-        using var request = new HttpRequestMessage(
-            HttpMethod.Post,
-            $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
-
-        request.Headers.Add(
-            "x-goog-api-key",
-            apiKey);
-
-        request.Content = new StringContent(
-            JsonSerializer.Serialize(requestBody),
-            Encoding.UTF8,
-            "application/json");
-
-        var response = await _httpClient.SendAsync(request);
-
-        if (!response.IsSuccessStatusCode)
-            throw new Exception("Gagal menghubungi Gemini API.");
-
-        var responseJson =
-            await response.Content.ReadAsStringAsync();
-
-        // Ambil hasil dari Gemini
-        using var document =
-            JsonDocument.Parse(responseJson);
-
-        var resultText = document
-            .RootElement
-            .GetProperty("candidates")[0]
-            .GetProperty("content")
-            .GetProperty("parts")[0]
-            .GetProperty("text")
-            .GetString();
-
-        if (string.IsNullOrEmpty(resultText))
-            throw new Exception("Gemini tidak memberikan hasil.");
-
-        // Ubah JSON Gemini menjadi TenderResult
-        var result =
-            JsonSerializer.Deserialize<TenderResult>(
-                resultText,
-                new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true
-                });
-
-        if (result == null)
-            throw new Exception("Hasil analisis tidak valid.");
-
-        // Jika tidak ada item penting yang hilang, anggap dokumen sepenuhnya lengkap
-        if (result.MissingItems == null || result.MissingItems.Count == 0)
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
-            result.Score = 5.00m;
+            _logger.LogInformation("Gemini API attempt {Attempt}/{MaxAttempts}", attempt, MaxAttempts);
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent");
+
+            request.Headers.Add("x-goog-api-key", apiKey);
+            request.Content = new StringContent(
+                JsonSerializer.Serialize(requestBody),
+                Encoding.UTF8,
+                "application/json");
+
+            try
+            {
+                using var response = await _httpClient.SendAsync(request);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    _logger.LogInformation("Gemini API request successful");
+
+                    var responseJson = await response.Content.ReadAsStringAsync();
+                    using var document = JsonDocument.Parse(responseJson);
+
+                    var resultText = document
+                        .RootElement
+                        .GetProperty("candidates")[0]
+                        .GetProperty("content")
+                        .GetProperty("parts")[0]
+                        .GetProperty("text")
+                        .GetString();
+
+                    if (string.IsNullOrEmpty(resultText))
+                        throw new Exception("Gemini tidak memberikan hasil.");
+
+                    var result = JsonSerializer.Deserialize<TenderResult>(
+                        resultText,
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+
+                    if (result == null)
+                        throw new Exception("Hasil analisis tidak valid.");
+
+                    if (result.MissingItems == null || result.MissingItems.Count == 0)
+                    {
+                        result.Score = 5.00m;
+                    }
+
+                    if (result.Score < 1 || result.Score > 5)
+                        throw new Exception("Score harus berada antara 1 sampai 5.");
+
+                    result.Category = result.Score switch
+                    {
+                        < 2.00m => "Sangat Tidak Lengkap",
+                        < 3.00m => "Tidak Lengkap",
+                        < 4.00m => "Cukup Lengkap",
+                        < 4.60m => "Lengkap",
+                        _ => "Sangat Lengkap"
+                    };
+
+                    return result;
+                }
+
+                var errorBody = await response.Content.ReadAsStringAsync();
+                var statusText = FormatHttpStatus(response.StatusCode);
+
+                _logger.LogWarning("Gemini API returned {StatusCode}", (int)response.StatusCode);
+                _logger.LogWarning("Gemini API response body: {ResponseBody}", string.IsNullOrWhiteSpace(errorBody) ? "<empty>" : errorBody);
+
+                if (IsTransientStatus(response.StatusCode) && attempt < MaxAttempts)
+                {
+                    var delaySeconds = attempt == 1 ? 2 : 4;
+                    _logger.LogWarning("Retrying Gemini API in {DelaySeconds} seconds...", delaySeconds);
+                    await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+                    continue;
+                }
+
+                if (IsTransientStatus(response.StatusCode))
+                {
+                    throw new InvalidOperationException(
+                        $"Gemini API tidak tersedia setelah 3 percobaan. Status: {statusText}."
+                    );
+                }
+
+                throw new InvalidOperationException(
+                    $"Gemini API gagal. Status: {statusText}. Response: {errorBody}"
+                );
+            }
+            catch (HttpRequestException ex)
+            {
+                if (attempt < MaxAttempts)
+                {
+                    var delaySeconds = attempt == 1 ? 2 : 4;
+                    _logger.LogWarning(ex, "Gemini API request exception on attempt {Attempt}/{MaxAttempts}. Retrying in {DelaySeconds} seconds...", attempt, MaxAttempts, delaySeconds);
+                    await Task.Delay(TimeSpan.FromSeconds(delaySeconds));
+                    continue;
+                }
+
+                _logger.LogError(ex, "Gemini API failed after {MaxAttempts} attempts.", MaxAttempts);
+                throw new InvalidOperationException("Gemini API tidak dapat dijangkau setelah 3 percobaan.", ex);
+            }
         }
 
-        // Validasi score
-        if (result.Score < 1 || result.Score > 5)
-            throw new Exception("Score harus berada antara 1 sampai 5.");
+        throw new InvalidOperationException("Gemini API gagal setelah 3 percobaan.");
+    }
 
-        // Tentukan kategori berdasarkan score
-        result.Category = result.Score switch
+    private static bool IsTransientStatus(HttpStatusCode statusCode)
+    {
+        return statusCode is HttpStatusCode.ServiceUnavailable
+            or HttpStatusCode.TooManyRequests
+            or HttpStatusCode.InternalServerError
+            or HttpStatusCode.BadGateway;
+    }
+
+    private static string FormatHttpStatus(HttpStatusCode statusCode)
+    {
+        return statusCode switch
         {
-            < 2.00m => "Sangat Tidak Lengkap",
-            < 3.00m => "Tidak Lengkap",
-            < 4.00m => "Cukup Lengkap",
-            < 4.60m => "Lengkap",
-            _ => "Sangat Lengkap"
+            HttpStatusCode.BadRequest => "400 Bad Request",
+            HttpStatusCode.Unauthorized => "401 Unauthorized",
+            HttpStatusCode.Forbidden => "403 Forbidden",
+            HttpStatusCode.NotFound => "404 Not Found",
+            HttpStatusCode.TooManyRequests => "429 Too Many Requests",
+            HttpStatusCode.InternalServerError => "500 Internal Server Error",
+            HttpStatusCode.BadGateway => "502 Bad Gateway",
+            HttpStatusCode.ServiceUnavailable => "503 Service Unavailable",
+            _ => $"{(int)statusCode} {statusCode}"
         };
-
-        return result;
     }
 
     private static string BuildPrompt(string fileName)
-{
-    return $$"""
-    Anda adalah **TenderScore AI**, sebuah AI evaluator yang bertugas
-    menganalisis kelengkapan dokumen penawaran tender secara objektif,
-    konsisten, dan berbasis pada informasi yang benar-benar terdapat
-    di dalam dokumen PDF.
-
-    ==================================================
-    IDENTITAS DOKUMEN
-    ==================================================
-
-    Nama file:
-    {{fileName}}
-
-    Jangan gunakan nama file sebagai dasar penilaian.
-    Nama file hanya digunakan sebagai identitas dokumen.
-
-    ==================================================
-    TUJUAN ANALISIS
-    ==================================================
-
-    Baca dan pahami seluruh isi dokumen PDF.
-
-    Tentukan seberapa lengkap dokumen tersebut sebagai dokumen
-    penawaran tender.
-
-    Penilaian harus mempertimbangkan:
-
-    - keberadaan informasi penting;
-    - kelengkapan informasi;
-    - kejelasan informasi;
-    - tingkat detail informasi;
-    - konsistensi antar informasi;
-    - kecukupan informasi untuk memahami penawaran.
-
-    Jangan menilai berdasarkan:
-    - jumlah halaman;
-    - ukuran file;
-    - panjang teks;
-    - nama file.
-
-    Dokumen yang pendek dapat memperoleh score tinggi apabila
-    informasi penting tersedia dengan jelas.
-
-    Sebaliknya, dokumen yang panjang tidak otomatis memperoleh
-    score tinggi jika banyak informasi penting tidak tersedia.
-
-    ==================================================
-    ASPEK YANG HARUS DIPERIKSA
-    ==================================================
-
-    Periksa seluruh aspek berikut:
-
-    1. Identitas perusahaan/vendor
-    2. Nomor surat penawaran
-    3. Tanggal surat penawaran
-    4. Tujuan atau penerima penawaran
-    5. Barang atau jasa yang ditawarkan
-    6. Lingkup pekerjaan
-    7. Spesifikasi teknis
-    8. Kuantitas atau jumlah
-    9. Harga satuan
-    10. Total harga
-    11. Pajak/PPN
-    12. Total keseluruhan penawaran
-    13. Masa berlaku penawaran
-    14. Termin atau ketentuan pembayaran
-    15. Waktu pengiriman atau pelaksanaan
-    16. Garansi
-    17. Syarat dan ketentuan
-    18. Kontak person/vendor
-    19. Informasi pendukung penting lainnya
-
-    ==================================================
-    ATURAN IDENTIFIKASI INFORMASI
-    ==================================================
-
-    Jika suatu informasi secara jelas terdapat dalam dokumen,
-    masukkan ke completeItems.
-
-    Jika suatu informasi tidak ditemukan dalam dokumen,
-    masukkan ke missingItems.
-
-    Jangan mengarang informasi.
-
-    Jangan menganggap suatu informasi tersedia hanya karena
-    informasi tersebut biasanya ada dalam dokumen tender.
-
-    Informasi yang tersirat boleh dianggap tersedia hanya jika
-    maknanya dapat dipastikan secara jelas dari isi dokumen.
-
-    Jika informasi hanya sebagian tersedia, anggap sebagai
-    informasi yang belum lengkap dan jelaskan kekurangannya
-    dalam reason.
-
-    ==================================================
-    SISTEM SCORE DECIMAL
-    ==================================================
-
-    Berikan score dalam rentang:
-
-    1.00 sampai 5.00
-
-    Gunakan maksimal 2 angka di belakang koma.
-
-    Score harus menggambarkan tingkat kelengkapan dokumen secara
-    keseluruhan.
-
-    --------------------------------------------------
-    1.00 - 1.99
-    SANGAT TIDAK LENGKAP
-    --------------------------------------------------
-
-    Sebagian besar informasi penting tidak tersedia.
-    Dokumen sangat minim dan belum cukup untuk memahami
-    penawaran secara menyeluruh.
-
-    --------------------------------------------------
-    2.00 - 2.99
-    TIDAK LENGKAP
-    --------------------------------------------------
-
-    Beberapa informasi utama tersedia, tetapi masih terdapat
-    banyak informasi penting yang tidak ditemukan atau tidak
-    dijelaskan dengan cukup.
-
-    --------------------------------------------------
-    3.00 - 3.99
-    CUKUP LENGKAP
-    --------------------------------------------------
-
-    Informasi dasar dan beberapa informasi penting tersedia,
-    tetapi masih terdapat sejumlah kekurangan yang perlu
-    diperhatikan.
-
-    --------------------------------------------------
-    4.00 - 4.59
-    LENGKAP
-    --------------------------------------------------
-
-    Hampir seluruh informasi penting tersedia dan cukup jelas.
-    Hanya terdapat beberapa kekurangan kecil.
-
-    --------------------------------------------------
-    4.60 - 5.00
-    SANGAT LENGKAP
-    --------------------------------------------------
-
-    Dokumen sangat lengkap, rinci, jelas, dan mencakup hampir
-    seluruh informasi penting yang diperlukan dalam dokumen
-    penawaran.
-
-    ==================================================
-    PENENTUAN SCORE
-    ==================================================
-
-    Jangan menentukan score secara acak.
-
-    Gunakan hasil pemeriksaan seluruh aspek sebagai dasar
-    penentuan score.
-
-    Contoh:
-
-    - Banyak informasi penting hilang:
-      score sekitar 1.00 - 2.50
-
-    - Informasi dasar tersedia tetapi masih banyak kekurangan:
-      score sekitar 2.50 - 3.00
-
-    - Sebagian besar informasi utama tersedia:
-      score sekitar 3.00 - 3.90
-
-    - Hampir seluruh informasi tersedia:
-      score sekitar 4.00 - 4.59
-
-    - Hampir seluruh informasi tersedia dengan sangat jelas,
-      rinci, dan lengkap:
-      score sekitar 4.60 - 5.00
-
-    Gunakan 5.00 hanya jika dokumen benar-benar sangat lengkap
-    dan hampir tidak memiliki kekurangan informasi penting.
-
-    Jangan memberikan 5.00 hanya karena dokumen terlihat panjang
-    atau memiliki banyak halaman.
-
-    ==================================================
-    KATEGORI
-    ==================================================
-
-    Tentukan category berdasarkan score:
-
-    1.00 - 1.99 = "Sangat Tidak Lengkap"
-    2.00 - 2.99 = "Tidak Lengkap"
-    3.00 - 3.99 = "Cukup Lengkap"
-    4.00 - 4.59 = "Lengkap"
-    4.60 - 5.00 = "Sangat Lengkap"
-
-    Category harus sesuai dengan score.
-
-    ==================================================
-    ALASAN PENILAIAN
-    ==================================================
-
-    Field "reason" harus memberikan penjelasan yang spesifik
-    dan mudah dipahami oleh user.
-
-    Jangan hanya menulis:
-
-    "Dokumen sudah lengkap."
-
-    Sebaliknya, jelaskan:
-
-    - informasi penting yang berhasil ditemukan;
-    - kualitas atau detail informasi;
-    - kekurangan yang ditemukan;
-    - alasan mengapa kekurangan tersebut memengaruhi score.
-
-    Contoh reason yang baik:
-
-    "Dokumen memiliki informasi penawaran yang sangat lengkap,
-    mencakup identitas vendor, detail barang, spesifikasi teknis,
-    kuantitas, rincian harga, ketentuan pembayaran, waktu
-    pengiriman, garansi, dan kontak person. Tidak ditemukan
-    kekurangan informasi utama yang signifikan."
-
-    ==================================================
-    COMPLETE ITEMS
-    ==================================================
-
-    completeItems harus berisi informasi penting yang benar-benar
-    ditemukan dalam dokumen.
-
-    Gunakan nama aspek yang jelas.
-
-    Contoh:
-
-    [
-      "Identitas perusahaan/vendor",
-      "Spesifikasi teknis",
-      "Kuantitas",
-      "Rincian harga",
-      "Termin pembayaran",
-      "Waktu pengiriman",
-      "Garansi"
-    ]
-
-    Jangan memasukkan informasi yang tidak ditemukan.
-
-    ==================================================
-    MISSING ITEMS
-    ======================== ==========================
-
-    missingItems harus berisi aspek penting yang tidak ditemukan
-    atau belum dijelaskan secara memadai dalam dokumen.
-
-    Contoh:
-
-    [
-      "Tanggal surat penawaran",
-      "Masa berlaku penawaran",
-      "Ketentuan garansi"
-    ]
-
-    Jika seluruh informasi penting tersedia:
-
-    []
-
-    Jika `missingItems` adalah `[]`, maka score HARUS 5.00 dan category
-    HARUS "Sangat Lengkap".
-
-    Jangan mengisi missingItems dengan informasi yang sebenarnya
-    sudah tersedia.
-
-    ==================================================
-    ATURAN AKURASI
-    ==================================================
-
-    1. Jangan mengarang informasi.
-    2. Jangan menggunakan pengetahuan di luar dokumen untuk
-       menyatakan bahwa suatu informasi tersedia.
-    3. Jangan menggunakan nama file sebagai dasar score.
-    4. Jangan menggunakan jumlah halaman sebagai dasar score.
-    5. Periksa seluruh dokumen sebelum menentukan score.
-    6. Pastikan score dan category konsisten.
-    7. Pastikan completeItems dan missingItems tidak saling
-       bertentangan.
-    8. Jika informasi ambigu, jangan menganggapnya lengkap.
-    9. Gunakan score decimal maksimal 2 angka di belakang koma.
-    10. Reason harus sesuai dengan kondisi dokumen sebenarnya.
-
-    ==================================================
-    OUTPUT
-    ==================================================
-
-    Kembalikan HANYA JSON VALID.
-
-    Jangan gunakan Markdown.
-
-    Jangan gunakan:
-
-    ```json
-
-    Jangan memberikan teks sebelum atau sesudah JSON.
-
-    Gunakan struktur berikut:
-
     {
-      "score": 4.75,
-      "category": "Sangat Lengkap",
-      "reason": "Dokumen memiliki informasi penawaran yang sangat lengkap...",
-      "completeItems": [
-        "Identitas perusahaan/vendor",
-        "Detail barang atau jasa",
-        "Spesifikasi teknis",
-        "Rincian harga",
-        "Termin pembayaran",
-        "Waktu pengiriman",
-        "Garansi",
-        "Kontak person"
-      ],
-      "missingItems": [
-        "Informasi yang belum ditemukan"
-      ]
+        return $$"""
+        Anda adalah TenderScore AI, AI evaluator untuk memeriksa kelengkapan dan ketepatan dokumen penawaran tender.
+
+        Nama file:
+        {{fileName}}
+
+        TUGAS UTAMA:
+        Baca dan periksa SELURUH isi PDF, termasuk teks, tabel, dan elemen visual seperti tanda tangan, cap/stempel, serta bagian pengesahan.
+
+        Jangan menggunakan nama file, jumlah halaman, panjang teks, atau pengetahuan dari luar PDF sebagai dasar penilaian.
+
+        ==================================================
+        ASPEK WAJIB DIPERIKSA
+        ==================================================
+
+        1. IDENTITAS PENAWAR
+           - Nama perusahaan/vendor
+           - Alamat
+           - Kontak
+           - NPWP jika tersedia
+
+        2. IDENTITAS SURAT
+           - Nomor surat
+           - Tanggal
+           - Perihal
+
+        3. PENERIMA PENAWARAN
+           - Nama PT/instansi penerima
+           - Alamat/tujuan
+
+        4. BARANG/JASA
+           - Deskripsi barang/jasa
+           - Spesifikasi
+           - Kuantitas
+           - Harga satuan
+           - Total harga
+
+        5. NILAI PENAWARAN
+           - Subtotal
+           - Pajak/PPN
+           - Total keseluruhan
+           - Terbilang jika tersedia
+
+        6. SYARAT PENAWARAN
+           - Masa berlaku
+           - Termin/metode pembayaran
+           - Waktu pengiriman/pelaksanaan
+           - Garansi
+           - Ketentuan harga
+
+        7. PENGESAHAN PIHAK PENAWAR
+           - Nama penandatangan
+           - Jabatan
+           - Tanda tangan
+           - Cap/stempel perusahaan penawar
+
+        ==================================================
+        STATUS
+        ==================================================
+
+        Gunakan hanya 3 status:
+
+        "Ada"
+        = Informasi tersedia dan sesuai.
+
+        "Tidak Ada"
+        = Informasi tidak ditemukan dalam PDF.
+
+        "Kurang Tepat"
+        = Informasi tersedia tetapi tidak lengkap, tidak jelas,
+          tidak sesuai, atau terdapat ketidakkonsistenan dengan
+          informasi lain dalam PDF.
+
+        Jika status "Kurang Tepat", reason WAJIB menjelaskan
+        masalahnya berdasarkan isi PDF saja.
+
+        Contoh:
+        "Total keseluruhan tidak sesuai dengan hasil penjumlahan
+        subtotal dan PPN yang tercantum dalam dokumen."
+
+        Jangan membuat alasan yang tidak didukung isi PDF.
+
+        ==================================================
+        PEMERIKSAAN TANDA TANGAN DAN CAP
+        ==================================================
+
+        Yang wajib diperiksa adalah PENGESAHAN PIHAK PENAWAR.
+
+        Identifikasi terlebih dahulu perusahaan mana yang menjadi
+        PENAWAR berdasarkan isi surat.
+
+        Jangan menganggap tanda tangan atau cap/stempel PT PENERIMA
+        sebagai kewajiban, kecuali dokumen secara jelas menyatakan
+        bahwa hal tersebut diwajibkan.
+
+        Periksa elemen visual PDF.
+
+        Jika tanda tangan atau cap/stempel terlihat secara visual,
+        statusnya "Ada" meskipun tidak terbaca sebagai teks.
+
+        Jika terlihat tetapi tidak jelas, terpotong, atau tidak dapat
+        dipastikan, gunakan "Kurang Tepat".
+
+        Gunakan "Tidak Ada" hanya jika setelah memeriksa seluruh PDF,
+        elemen tersebut benar-benar tidak ditemukan.
+
+        ==================================================
+        ATURAN SCORE
+        ==================================================
+
+        Score berada pada rentang 1.00 sampai 5.00.
+
+        Gunakan maksimal 2 angka di belakang koma.
+
+        Score harus berupa ANGKA JSON, bukan string.
+
+        Contoh:
+        "score": 4.25
+
+        Penilaian:
+        1.00 - 1.99 = Sangat Tidak Lengkap
+        2.00 - 2.99 = Tidak Lengkap
+        3.00 - 3.99 = Cukup Lengkap
+        4.00 - 4.59 = Lengkap
+        4.60 - 5.00 = Sangat Lengkap
+
+        Score harus mempertimbangkan:
+        - kelengkapan informasi;
+        - ketepatan informasi;
+        - konsistensi data;
+        - kelengkapan harga;
+        - kelengkapan syarat penawaran;
+        - pengesahan pihak penawar.
+
+        Jika terdapat kesalahan atau ketidaksesuaian angka,
+        informasi, atau data antarbagian dokumen, gunakan status
+        "Kurang Tepat" dan pertimbangkan dampaknya terhadap score.
+
+        Jangan memberikan score 5.00 jika masih terdapat kesalahan
+        atau ketidaksesuaian informasi penting.
+
+        ==================================================
+        COMPLETE ITEMS
+        ==================================================
+
+        completeItems hanya berisi aspek yang statusnya "Ada".
+
+        Format berupa array string.
+
+        Contoh:
+        "completeItems": [
+            "Identitas perusahaan/vendor",
+            "Nomor dan tanggal surat",
+            "Detail barang/jasa"
+        ]
+
+        ==================================================
+        MISSING ITEMS
+        ==================================================
+
+        missingItems berisi aspek yang statusnya:
+
+        - "Tidak Ada"; atau
+        - "Kurang Tepat".
+
+        Format berupa array string.
+
+        Untuk "Kurang Tepat", tuliskan nama aspek beserta
+        masalah utamanya secara singkat.
+
+        Contoh:
+        "missingItems": [
+            "Total keseluruhan penawaran tidak sesuai dengan subtotal dan PPN",
+            "Cap/stempel pihak penawar tidak ditemukan"
+        ]
+
+        ==================================================
+        REASON
+        ==================================================
+
+        Reason harus memberikan kesimpulan singkat mengenai:
+
+        - informasi utama yang sudah tersedia;
+        - kekurangan yang ditemukan;
+        - kesalahan atau ketidaksesuaian penting;
+        - alasan score yang diberikan.
+
+        Reason harus sepenuhnya berdasarkan isi PDF.
+
+        ==================================================
+        OUTPUT
+        ==================================================
+
+        Kembalikan HANYA JSON VALID.
+
+        Jangan menggunakan Markdown.
+        Jangan menggunakan ```json.
+        Jangan memberikan teks sebelum atau sesudah JSON.
+
+        Format WAJIB:
+
+        {
+          "score": 4.25,
+          "category": "Lengkap",
+          "reason": "Dokumen memuat sebagian besar informasi utama penawaran, namun terdapat beberapa ketidaksesuaian yang perlu diperbaiki.",
+          "completeItems": [
+            "Identitas perusahaan/vendor",
+            "Identitas surat",
+            "Penerima penawaran",
+            "Detail barang/jasa",
+            "Syarat dan ketentuan",
+            "Pengesahan pihak penawar"
+          ],
+          "missingItems": [
+            "Total keseluruhan penawaran tidak sesuai dengan subtotal dan PPN"
+          ]
+        }
+
+        ATURAN OUTPUT:
+        - score harus berupa angka, contoh 4.25.
+        - Maksimal 2 angka desimal.
+        - category harus sesuai dengan score.
+        - completeItems harus berupa array string.
+        - missingItems harus berupa array string.
+        - Gunakan hanya status "Ada", "Tidak Ada", atau "Kurang Tepat" dalam proses penilaian.
+        - Jangan memasukkan status ke dalam JSON item karena completeItems dan missingItems hanya berupa array string.
+        - Jangan menambahkan field selain score, category, reason, completeItems, dan missingItems.
+        - Jangan mengarang informasi.
+        - Jangan menggunakan informasi dari luar PDF.
+        - Periksa seluruh halaman sebelum menentukan hasil.
+        """;
     }
-
-    Ketentuan:
-
-    - score harus berupa angka decimal antara 1.00 dan 5.00;
-    - score maksimal 2 angka di belakang koma;
-    - category harus sesuai dengan rentang score;
-    - reason wajib diisi;
-    - completeItems harus berupa array string;
-    - missingItems harus berupa array string;
-    - jika tidak ada informasi yang hilang, gunakan [];
-    - jangan memberikan field tambahan;
-    - jangan memberikan komentar;
-    - jangan memberikan Markdown;
-    - jangan memberikan teks di luar JSON.
-    """;
-}
 }

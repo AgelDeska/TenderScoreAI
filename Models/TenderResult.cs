@@ -11,4 +11,4 @@ public class TenderResult
     public List<string> CompleteItems { get; set; } = new();
 
     public List<string> MissingItems { get; set; } = new();
-}  
+}

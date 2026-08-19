@@ -76,9 +76,9 @@ public class HomeController : Controller
 
             return RedirectToAction(nameof(Index));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            TempData["Error"] = "Gagal menganalisis dokumen. Silakan coba lagi.";
+            TempData["Error"] = ex.Message;
 
             return RedirectToAction(nameof(Index));
         }
